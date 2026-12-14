@@ -84,6 +84,20 @@ def test_demo_json_rows(capsys):
     assert all(row["passed"] for row in rows)
 
 
+def test_negative_seed_is_a_clean_error():
+    with pytest.raises(SystemExit) as exc:
+        entrypoint(["run", "--scenario", "invoice", "--seed", "-3"])
+    assert "seed must be a non-negative integer" in str(exc.value)
+
+
+def test_unwritable_audit_path_is_a_clean_error(tmp_path):
+    with pytest.raises(SystemExit) as exc:
+        entrypoint([
+            "run", "--scenario", "invoice", "--profile", "clean", "--audit", str(tmp_path),
+        ])
+    assert "cannot write audit" in str(exc.value)
+
+
 def test_bad_choices_exit_two():
     with pytest.raises(SystemExit) as exc:
         entrypoint(["run", "--scenario", "nope"])

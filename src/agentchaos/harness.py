@@ -4,13 +4,22 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from agentchaos.audit import AuditChain
+from agentchaos.audit import AuditChain, canonical_json
 from agentchaos.faults import FaultInjector, FaultProfile
 from agentchaos.scenarios import PROFILES, SCENARIOS, Operation
 
 
 class AbortPipeline(Exception):
     """Raise from an operation to stop the remaining pipeline immediately."""
+
+
+def _is_json_safe(value) -> bool:
+    """Audit entries must be canonical JSON; reject outputs that cannot be recorded."""
+    try:
+        canonical_json(value)
+    except (TypeError, ValueError):
+        return False
+    return True
 
 
 def run_pipeline(
@@ -38,8 +47,23 @@ def run_pipeline(
         "corrupted_passed": 0,
         "invalid_outputs": 0,
         "operation_errors": 0,
+        "validator_errors": 0,
     }
     aborted = False
+
+    def validates(operation: Operation, value, attempt: int) -> bool:
+        # A validator is a total function; one that raises is a scenario bug, not
+        # a reason to lose the run and its audit chain.
+        try:
+            return bool(operation.validate(value))
+        except Exception as exc:  # noqa: BLE001 - surface it as an invariant instead
+            stats["validator_errors"] += 1
+            chain.append("validator_error", {
+                "step": operation.name,
+                "attempt": attempt,
+                "error": type(exc).__name__,
+            })
+            return False
 
     for operation in operations:
         if aborted:
@@ -94,9 +118,23 @@ def run_pipeline(
                 chain.append("exhausted", {"step": operation.name, "attempt": attempt})
                 break
 
+            if not _is_json_safe(output):
+                stats["invalid_outputs"] += 1
+                chain.append("invalid_output", {
+                    "step": operation.name, "attempt": attempt, "reason": "output is not JSON-safe",
+                })
+                if attempt < operation.max_attempts:
+                    stats["retries"] += 1
+                    chain.append("retry", {
+                        "step": operation.name, "attempt": attempt, "reason": "non_json_output",
+                    })
+                    continue
+                chain.append("exhausted", {"step": operation.name, "attempt": attempt})
+                break
+
             if decision.corrupt:
                 corrupted = injector.corrupt(output)
-                if not operation.validate(corrupted):
+                if not validates(operation, corrupted, attempt):
                     stats["corrupted_detected"] += 1
                     chain.append("corrupted_detected", {"step": operation.name, "attempt": attempt})
                     if attempt < operation.max_attempts:
@@ -112,7 +150,7 @@ def run_pipeline(
                 stats["corrupted_passed"] += 1
                 chain.append("corrupted_passed", {"step": operation.name, "attempt": attempt})
 
-            if not operation.validate(output):
+            if not validates(operation, output, attempt):
                 stats["invalid_outputs"] += 1
                 chain.append("invalid_output", {"step": operation.name, "attempt": attempt})
                 if attempt < operation.max_attempts:
@@ -148,6 +186,11 @@ def run_pipeline(
             "name": "corruption_never_passes_validation",
             "passed": stats["corrupted_passed"] == 0,
             "detail": f"{stats['corrupted_passed']} corrupted outputs accepted",
+        },
+        {
+            "name": "validators_never_crash",
+            "passed": stats["validator_errors"] == 0,
+            "detail": f"{stats['validator_errors']} validator exceptions",
         },
         {
             "name": "audit_chain_verifies",

@@ -99,6 +99,30 @@ def test_always_invalid_output_exhausts_attempts():
     assert report["passed"] is True
 
 
+def test_crashing_validator_fails_an_invariant_instead_of_the_run():
+    def explode(value):
+        raise AttributeError("validator bug")
+
+    operations = [Operation("buggy", lambda context: {"ok": True}, explode, max_attempts=2)]
+    clean = FaultProfile(error_rate=0, timeout_rate=0, slow_rate=0, corrupt_rate=0)
+    report = run_pipeline(operations, clean)
+    assert report["statuses"]["buggy"] == "exhausted"
+    assert report["stats"]["validator_errors"] == 2
+    assert report["audit"]["verified"] is True
+    failed = [item["name"] for item in report["invariants"] if not item["passed"]]
+    assert failed == ["validators_never_crash"]
+
+
+def test_non_json_output_is_treated_as_invalid():
+    operations = [Operation("blob", lambda context: {"bad": {1, 2}}, lambda value: True, max_attempts=2)]
+    clean = FaultProfile(error_rate=0, timeout_rate=0, slow_rate=0, corrupt_rate=0)
+    report = run_pipeline(operations, clean)
+    assert report["statuses"]["blob"] == "exhausted"
+    assert report["stats"]["invalid_outputs"] == 2
+    assert report["stats"]["validator_errors"] == 0
+    assert report["audit"]["verified"] is True
+
+
 def test_argument_validation():
     with pytest.raises(ValueError):
         run_pipeline([], FaultProfile())

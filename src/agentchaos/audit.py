@@ -14,6 +14,7 @@ FORMAT = "agentchaos-audit/1"
 GENESIS = "0" * 64
 MAX_ENTRIES = 200_000
 MAX_LINE_BYTES = 1_000_000
+MAX_FILE_BYTES = 512 * 1024 * 1024
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -162,6 +163,10 @@ class AuditChain:
         }
         digest = hashlib.sha256(canonical_json(body).encode("utf-8")).hexdigest()
         entry = AuditEntry(hash=digest, **body)
+        if len(self._entries) >= MAX_ENTRIES:
+            raise ValueError(f"audit chain is full ({MAX_ENTRIES} entries)")
+        if len(canonical_json(entry.to_dict()).encode("utf-8")) > MAX_LINE_BYTES:
+            raise ValueError(f"audit entry exceeds the {MAX_LINE_BYTES}-byte line limit")
         self._entries.append(entry)
         return entry
 
@@ -213,6 +218,8 @@ class AuditChain:
     def load(cls, path: str | Path) -> AuditChain:
         source = Path(path)
         try:
+            if source.stat().st_size > MAX_FILE_BYTES:
+                raise AuditError(f"audit file exceeds the {MAX_FILE_BYTES}-byte limit")
             text = source.read_text(encoding="utf-8")
         except OSError as exc:
             raise AuditError(f"cannot read audit: {exc}") from exc

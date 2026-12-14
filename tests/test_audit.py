@@ -218,6 +218,32 @@ def test_load_rejects_structural_damage(tmp_path):
         AuditChain.load(path)
 
 
+def test_append_enforces_the_same_limits_as_load(tmp_path, monkeypatch):
+    from agentchaos import audit
+
+    chain = AuditChain()
+    monkeypatch.setattr(audit, "MAX_ENTRIES", 1)
+    chain.append("first", {})
+    with pytest.raises(ValueError, match="chain is full"):
+        chain.append("second", {})
+
+    chain = AuditChain()
+    monkeypatch.setattr(audit, "MAX_LINE_BYTES", 32)
+    with pytest.raises(ValueError, match="line limit"):
+        chain.append("big", {"blob": "x" * 200})
+    assert chain.entries == []
+
+
+def test_load_rejects_oversized_files(tmp_path, monkeypatch):
+    from agentchaos import audit
+
+    chain = make_chain()
+    path = chain.save(tmp_path / "run.jsonl")
+    monkeypatch.setattr(audit, "MAX_FILE_BYTES", 10)
+    with pytest.raises(AuditError, match="file exceeds"):
+        AuditChain.load(path)
+
+
 def test_load_rejects_bad_metadata_actor(tmp_path):
     path = tmp_path / "meta.jsonl"
     path.write_text(json.dumps({"format": FORMAT, "actor": 7}) + "\n", encoding="utf-8")
