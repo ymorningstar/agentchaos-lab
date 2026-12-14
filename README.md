@@ -67,7 +67,7 @@ agentchaos-lab/
 ├── src/agentchaos/
 │   ├── audit.py        # entry validation, hash chain, atomic save/load, caps
 │   ├── faults.py       # FaultProfile, FaultInjector, structural corruption
-│   ├── harness.py      # retry-aware runner + four invariants
+│   ├── harness.py      # retry-aware runner + five invariants
 │   ├── report.py       # per-step summary and first-divergence diff
 │   ├── scenarios.py    # invoice / search / report pipelines + validators
 │   ├── cli.py          # run, verify, replay, audit, demo
