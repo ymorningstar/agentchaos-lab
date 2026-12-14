@@ -134,6 +134,12 @@ def test_audit_report_exits_one_on_tampering(tmp_path, capsys):
     assert "first failure" in capsys.readouterr().out
 
 
+def test_human_output_is_cp1252_safe(capsys):
+    assert entrypoint(["run", "--scenario", "invoice", "--profile", "clean"]) == 0
+    stdout = capsys.readouterr().out
+    stdout.encode("cp1252")  # Windows consoles must render the summary verbatim
+
+
 def test_bad_choices_exit_two():
     with pytest.raises(SystemExit) as exc:
         entrypoint(["run", "--scenario", "nope"])

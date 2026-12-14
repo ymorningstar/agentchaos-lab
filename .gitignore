@@ -5,7 +5,8 @@ dist/
 build/
 *.egg-info/
 .pytest_cache/
+.ruff_cache/
 .env
-*.audit.jsonl
 audits/
+*.audit.jsonl
 !examples/*.audit.jsonl

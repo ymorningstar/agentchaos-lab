@@ -17,15 +17,15 @@ def _render_run(report: dict) -> str:
     stats = report["stats"]
     succeeded = sum(1 for status in report["statuses"].values() if status == "succeeded")
     lines = [
-        f"scenario {report['scenario']} · profile {report['profile']} · seed {report['seed']}",
+        f"scenario {report['scenario']} | profile {report['profile']} | seed {report['seed']}",
         f"completed: {report['completed']} ({succeeded}/{len(report['statuses'])} operations succeeded)",
         (
-            f"attempts {stats['attempts']} · retries {stats['retries']} · "
-            f"injected {stats['injected']} · corrupted detected {stats['corrupted_detected']}"
+            f"attempts {stats['attempts']} | retries {stats['retries']} | "
+            f"injected {stats['injected']} | corrupted detected {stats['corrupted_detected']}"
         ),
         (
-            f"audit {report['audit']['entries']} entries · verified {report['audit']['verified']} · "
-            f"head {report['audit']['head_hash'][:16]}…"
+            f"audit {report['audit']['entries']} entries | verified {report['audit']['verified']} | "
+            f"head {report['audit']['head_hash'][:16]}..."
         ),
         "statuses: " + ", ".join(f"{name}={status}" for name, status in report["statuses"].items()),
         "invariants:",
@@ -36,7 +36,9 @@ def _render_run(report: dict) -> str:
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
-    chain = AuditChain(actor=f"agentchaos:{args.scenario}") if args.audit else None
+    # Keep the default actor so a saved chain is byte-identical to `replay` output
+    # for the same scenario, profile, and seed.
+    chain = AuditChain() if args.audit else None
     try:
         report = run_scenario(args.scenario, args.profile, seed=args.seed, audit=chain)
     except ValueError as exc:
@@ -64,7 +66,7 @@ def _cmd_verify(args: argparse.Namespace) -> int:
         print(json.dumps(payload, indent=2))
     else:
         print(
-            f"valid: {report.ok} · {report.checked} entries · head {report.head_hash[:16]}…"
+            f"valid: {report.ok} | {report.checked} entries | head {report.head_hash[:16]}..."
             + (f"\nfirst failure: {report.failure}" if report.failure else "")
         )
     return 0 if report.ok else 1
@@ -86,10 +88,10 @@ def _cmd_replay(args: argparse.Namespace) -> int:
         }, indent=2))
     else:
         print(
-            f"deterministic: {report['deterministic']} · scenario {report['scenario']} · "
-            f"profile {report['profile']} · seed {report['seed']}"
+            f"deterministic: {report['deterministic']} | scenario {report['scenario']} | "
+            f"profile {report['profile']} | seed {report['seed']}"
         )
-        print(f"{report['entries']} entries · head {report['head_hash'][:16]}…")
+        print(f"{report['entries']} entries | head {report['head_hash'][:16]}...")
     return 0 if report["deterministic"] else 1
 
 
@@ -103,8 +105,8 @@ def _load_or_exit(path: str) -> AuditChain:
 def _render_report(report: dict) -> str:
     lines = [
         (
-            f"verified: {report['verified']} · {report['entries']} entries · "
-            f"head {report['head_hash'][:16]}…"
+            f"verified: {report['verified']} | {report['entries']} entries | "
+            f"head {report['head_hash'][:16]}..."
         ),
     ]
     if report["failure"]:
@@ -122,7 +124,7 @@ def _render_report(report: dict) -> str:
     actions = ", ".join(f"{action}={count}" for action, count in sorted(report["actions"].items()))
     lines.append(f"actions: {actions}")
     faults = ", ".join(f"{kind}={count}" for kind, count in report["faults"].items())
-    lines.append(f"faults: {faults} · slow latency {report['slow_latency_ms']} ms")
+    lines.append(f"faults: {faults} | slow latency {report['slow_latency_ms']} ms")
     return "\n".join(lines)
 
 
@@ -141,7 +143,7 @@ def _preview(entry: dict | None) -> str:
         return "(no entry)"
     text = json.dumps({"action": entry["action"], "payload": entry["payload"]}, sort_keys=True)
     if len(text) > 160:
-        text = text[:160] + "…"
+        text = text[:160] + "..."
     return text
 
 
@@ -153,10 +155,10 @@ def _cmd_audit_diff(args: argparse.Namespace) -> int:
         print(json.dumps(report, indent=2))
     else:
         if report["identical"]:
-            print(f"identical: True · {report['entries']} entries")
+            print(f"identical: True | {report['entries']} entries")
         else:
             suffix = f" ({report['reason']})" if report.get("reason") else ""
-            print(f"identical: False · first divergence at entry {report['diverge_at']}{suffix}")
+            print(f"identical: False | first divergence at entry {report['diverge_at']}{suffix}")
             print(f"  left:  {_preview(report['left'])}")
             print(f"  right: {_preview(report['right'])}")
     return 0 if report["identical"] else 1
@@ -179,7 +181,7 @@ def _cmd_demo(args: argparse.Namespace) -> int:
         print(
             f"{report['scenario']:<10} {report['profile']:<12} {report['passed']!s:<7} "
             f"{report['completed']!s:<10} {report['stats']['attempts']:<9} "
-            f"{report['stats']['retries']:<8} {report['audit']['head_hash'][:12]}…"
+            f"{report['stats']['retries']:<8} {report['audit']['head_hash'][:12]}..."
         )
     return 0 if matrix_passed else 1
 
