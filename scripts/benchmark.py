@@ -7,6 +7,7 @@ is a placeholder.
 
 from __future__ import annotations
 
+import argparse
 import platform
 import statistics
 import sys
@@ -42,22 +43,27 @@ def build_chain(entries: int) -> AuditChain:
     return chain
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--quick", action="store_true", help="smaller sizes for CI smoke runs")
+    args = parser.parse_args(argv)
+    quick = args.quick
     print(f"agentchaos {__version__} | Python {platform.python_version()} | {platform.platform()}")
+    print(f"mode: {'quick' if quick else 'full'}")
     print()
 
     profile = PROFILES["hostile"]
     injector = FaultInjector(profile)
-    plans = 200_000
+    plans = 20_000 if quick else 200_000
     seconds = timed(lambda: [injector.plan("total", (i % 3) + 1) for i in range(plans)])
     print(f"fault decision plan          {plans:,} decisions   {seconds * 1000:8.1f} ms   {rate(plans, seconds)}")
 
     operations = build_invoice()
-    runs = 5_000
+    runs = 500 if quick else 5_000
     seconds = timed(lambda: [run_pipeline(operations, PROFILES["clean"]) for _ in range(runs)])
     print(f"clean pipeline (4 steps)     {runs:,} runs         {seconds * 1000:8.1f} ms   {rate(runs, seconds)}")
 
-    audited = 1_000
+    audited = 100 if quick else 1_000
 
     def audited_runs() -> None:
         for _ in range(audited):
@@ -66,7 +72,7 @@ def main() -> int:
     seconds = timed(audited_runs, repeats=3)
     print(f"hostile pipeline + audit     {audited:,} runs         {seconds * 1000:8.1f} ms   {rate(audited, seconds)}")
 
-    entries = 100_000
+    entries = 10_000 if quick else 100_000
 
     def append_many() -> None:
         chain = AuditChain()
@@ -76,7 +82,7 @@ def main() -> int:
     seconds = timed(append_many, repeats=3)
     print(f"audit append                 {entries:,} entries      {seconds * 1000:8.1f} ms   {rate(entries, seconds)}")
 
-    saved_entries = 20_000
+    saved_entries = 5_000 if quick else 20_000
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "bench.audit.jsonl"
         big = build_chain(saved_entries)
