@@ -199,10 +199,13 @@ class AuditChain:
         target.parent.mkdir(parents=True, exist_ok=True)
         lines = [canonical_json({"format": FORMAT, "actor": self.actor})]
         lines.extend(canonical_json(entry.to_dict()) for entry in self._entries)
+        payload = "\n".join(lines) + "\n"
+        if len(payload.encode("utf-8")) > MAX_FILE_BYTES:
+            raise ValueError(f"audit exceeds the {MAX_FILE_BYTES}-byte file limit")
         fd, temporary = tempfile.mkstemp(prefix=".agentchaos-", dir=str(target.parent))
         try:
             with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-                handle.write("\n".join(lines) + "\n")
+                handle.write(payload)
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, target)

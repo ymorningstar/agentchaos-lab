@@ -244,6 +244,17 @@ def test_load_rejects_oversized_files(tmp_path, monkeypatch):
         AuditChain.load(path)
 
 
+def test_save_rejects_files_above_the_size_cap(tmp_path, monkeypatch):
+    from agentchaos import audit
+
+    chain = make_chain()
+    target = tmp_path / "too-big.jsonl"
+    monkeypatch.setattr(audit, "MAX_FILE_BYTES", 64)
+    with pytest.raises(ValueError, match="file limit"):
+        chain.save(target)
+    assert not target.exists()
+
+
 def test_load_rejects_bad_metadata_actor(tmp_path):
     path = tmp_path / "meta.jsonl"
     path.write_text(json.dumps({"format": FORMAT, "actor": 7}) + "\n", encoding="utf-8")

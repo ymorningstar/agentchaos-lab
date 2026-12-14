@@ -46,7 +46,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
     if chain is not None:
         try:
             report["audit"]["path"] = str(chain.save(args.audit))
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             raise SystemExit(f"error: cannot write audit: {exc}") from exc
     if args.json:
         print(json.dumps(report, indent=2))
