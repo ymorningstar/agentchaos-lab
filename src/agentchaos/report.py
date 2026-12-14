@@ -35,7 +35,7 @@ def summarize(chain: AuditChain) -> dict:
             info["retries"] += 1
         elif entry.action == "injected":
             kind = payload.get("kind")
-            if kind in info["injected"]:
+            if isinstance(kind, str) and kind in info["injected"]:
                 info["injected"][kind] += 1
                 faults[kind] += 1
             if kind == "slow" and isinstance(payload.get("latency_ms"), int):

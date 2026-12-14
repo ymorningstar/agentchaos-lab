@@ -153,16 +153,27 @@ class AuditChain:
             canonical_json(payload)
         except (TypeError, ValueError) as exc:
             raise ValueError(f"payload must be JSON-safe: {exc}") from exc
+        seq = len(self._entries)
+        timestamp = self._next_timestamp()
+        previous = self.head_hash
         body = {
-            "seq": len(self._entries),
-            "timestamp": self._next_timestamp(),
+            "seq": seq,
+            "timestamp": timestamp,
             "actor": self.actor,
             "action": action,
             "payload": payload,
-            "prev_hash": self.head_hash,
+            "prev_hash": previous,
         }
         digest = hashlib.sha256(canonical_json(body).encode("utf-8")).hexdigest()
-        entry = AuditEntry(hash=digest, **body)
+        entry = AuditEntry(
+            seq=seq,
+            timestamp=timestamp,
+            actor=self.actor,
+            action=action,
+            payload=payload,
+            prev_hash=previous,
+            hash=digest,
+        )
         if len(self._entries) >= MAX_ENTRIES:
             raise ValueError(f"audit chain is full ({MAX_ENTRIES} entries)")
         if len(canonical_json(entry.to_dict()).encode("utf-8")) > MAX_LINE_BYTES:

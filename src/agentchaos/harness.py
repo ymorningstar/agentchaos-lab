@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import Any
 
 from agentchaos.audit import AuditChain, canonical_json
 from agentchaos.faults import FaultInjector, FaultProfile
@@ -39,7 +40,7 @@ def run_pipeline(
     context: dict = {}
     statuses: dict[str, str] = {}
     attempts_per_op: dict[str, int] = {}
-    stats = {
+    stats: dict[str, Any] = {
         "attempts": 0,
         "retries": 0,
         "injected": {"error": 0, "timeout": 0, "slow": 0},

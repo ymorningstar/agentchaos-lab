@@ -25,6 +25,8 @@ jobs:
           pip install ruff==0.17.7
       - name: Lint
         run: ruff check src tests scripts
+      - name: Type check
+        run: mypy src
       - name: Test
         run: python -m pytest -q
       - name: Benchmark smoke
