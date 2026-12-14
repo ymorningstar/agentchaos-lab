@@ -98,6 +98,42 @@ def test_unwritable_audit_path_is_a_clean_error(tmp_path):
     assert "cannot write audit" in str(exc.value)
 
 
+def test_audit_report_and_diff(tmp_path, capsys):
+    left = tmp_path / "left.audit.jsonl"
+    right = tmp_path / "right.audit.jsonl"
+    audit_args = ["run", "--scenario", "invoice", "--profile", "hostile", "--audit"]
+    assert entrypoint([*audit_args, str(left), "--seed", "7"]) == 0
+    assert entrypoint([*audit_args, str(right), "--seed", "7"]) == 0
+    capsys.readouterr()
+
+    assert entrypoint(["audit", "report", str(left)]) == 0
+    report = capsys.readouterr().out
+    assert "verified: True" in report
+    assert "extract" in report
+
+    assert entrypoint(["audit", "diff", str(left), str(right), "--json"]) == 0
+    diff = json.loads(capsys.readouterr().out)
+    assert diff["identical"] is True
+
+    assert entrypoint([*audit_args, str(right), "--seed", "8"]) == 0
+    capsys.readouterr()
+    assert entrypoint(["audit", "diff", str(left), str(right)]) == 1
+    assert "first divergence at entry" in capsys.readouterr().out
+
+
+def test_audit_report_exits_one_on_tampering(tmp_path, capsys):
+    audit = tmp_path / "run.audit.jsonl"
+    assert entrypoint(["run", "--scenario", "invoice", "--profile", "clean", "--audit", str(audit)]) == 0
+    capsys.readouterr()
+    lines = audit.read_text(encoding="utf-8").splitlines()
+    entry = json.loads(lines[1])
+    entry["payload"]["step"] = "tampered"
+    lines[1] = json.dumps(entry, separators=(",", ":"))
+    audit.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    assert entrypoint(["audit", "report", str(audit)]) == 1
+    assert "first failure" in capsys.readouterr().out
+
+
 def test_bad_choices_exit_two():
     with pytest.raises(SystemExit) as exc:
         entrypoint(["run", "--scenario", "nope"])

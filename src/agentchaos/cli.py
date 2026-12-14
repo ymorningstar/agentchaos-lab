@@ -9,6 +9,7 @@ from pathlib import Path
 from agentchaos import __version__
 from agentchaos.audit import AuditChain, AuditError
 from agentchaos.harness import replay_compare, run_scenario
+from agentchaos.report import diff_chains, summarize
 from agentchaos.scenarios import PROFILES, SCENARIOS
 
 
@@ -92,6 +93,75 @@ def _cmd_replay(args: argparse.Namespace) -> int:
     return 0 if report["deterministic"] else 1
 
 
+def _load_or_exit(path: str) -> AuditChain:
+    try:
+        return AuditChain.load(path)
+    except AuditError as exc:
+        raise SystemExit(f"error: {exc}") from exc
+
+
+def _render_report(report: dict) -> str:
+    lines = [
+        (
+            f"verified: {report['verified']} · {report['entries']} entries · "
+            f"head {report['head_hash'][:16]}…"
+        ),
+    ]
+    if report["failure"]:
+        lines.append(f"first failure: {report['failure']}")
+    lines.append("steps:")
+    if not report["steps"]:
+        lines.append("  (none)")
+    for name, info in report["steps"].items():
+        injected = ", ".join(f"{kind}={count}" for kind, count in info["injected"].items())
+        lines.append(
+            f"  {name:<12} status={info['status']!s:<10} attempts={info['attempts']} "
+            f"retries={info['retries']} corrupted_detected={info['corrupted_detected']} "
+            f"validator_errors={info['validator_errors']} injected=[{injected}]"
+        )
+    actions = ", ".join(f"{action}={count}" for action, count in sorted(report["actions"].items()))
+    lines.append(f"actions: {actions}")
+    faults = ", ".join(f"{kind}={count}" for kind, count in report["faults"].items())
+    lines.append(f"faults: {faults} · slow latency {report['slow_latency_ms']} ms")
+    return "\n".join(lines)
+
+
+def _cmd_audit_report(args: argparse.Namespace) -> int:
+    chain = _load_or_exit(args.audit)
+    report = summarize(chain)
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        print(_render_report(report))
+    return 0 if report["verified"] else 1
+
+
+def _preview(entry: dict | None) -> str:
+    if entry is None:
+        return "(no entry)"
+    text = json.dumps({"action": entry["action"], "payload": entry["payload"]}, sort_keys=True)
+    if len(text) > 160:
+        text = text[:160] + "…"
+    return text
+
+
+def _cmd_audit_diff(args: argparse.Namespace) -> int:
+    left = _load_or_exit(args.left)
+    right = _load_or_exit(args.right)
+    report = diff_chains(left, right)
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        if report["identical"]:
+            print(f"identical: True · {report['entries']} entries")
+        else:
+            suffix = f" ({report['reason']})" if report.get("reason") else ""
+            print(f"identical: False · first divergence at entry {report['diverge_at']}{suffix}")
+            print(f"  left:  {_preview(report['left'])}")
+            print(f"  right: {_preview(report['right'])}")
+    return 0 if report["identical"] else 1
+
+
 def _cmd_demo(args: argparse.Namespace) -> int:
     rows = []
     matrix_passed = True
@@ -140,6 +210,20 @@ def build_parser() -> argparse.ArgumentParser:
     replay.add_argument("--seed", type=int, default=None)
     replay.add_argument("--json", action="store_true")
     replay.set_defaults(func=_cmd_replay)
+
+    audit = sub.add_parser("audit", help="summarize or diff saved audit chains")
+    audit_sub = audit.add_subparsers(dest="audit_command", required=True)
+
+    audit_report = audit_sub.add_parser("report", help="per-step attempts, faults, and verdict")
+    audit_report.add_argument("audit")
+    audit_report.add_argument("--json", action="store_true")
+    audit_report.set_defaults(func=_cmd_audit_report)
+
+    audit_diff = audit_sub.add_parser("diff", help="first divergent entry between two chains")
+    audit_diff.add_argument("left")
+    audit_diff.add_argument("right")
+    audit_diff.add_argument("--json", action="store_true")
+    audit_diff.set_defaults(func=_cmd_audit_diff)
 
     demo = sub.add_parser("demo", help="run every scenario/profile combination")
     demo.add_argument("--json", action="store_true")
