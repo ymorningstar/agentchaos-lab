@@ -8,6 +8,10 @@
 ![Deterministic](https://img.shields.io/badge/Deterministic-by%20construction-success)
 ![Local-First](https://img.shields.io/badge/Local--First-yes-success)
 
+![Live Demo](docs/demo.gif)
+
+*Recorded from a real run: Clean, resilient, hostile, and corruption scenarios in one real matrix.*
+
 Most teams test failure handling with a sleeping mock and a coin flip: `if random.random() < 0.3: raise TimeoutError`. Two months later an incident happens and nobody can answer "which failures did the test actually inject, and did a retry hide a corrupted result?" This repository is a small, dependency-free lab where the hostile run is **reproducible** and every decision lands in a **SHA-256 hash chain** you can verify offline.
 
 ```text
