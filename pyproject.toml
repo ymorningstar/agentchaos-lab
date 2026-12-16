@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agentchaos-lab"
-version = "0.1.0"
+version = "0.2.0"
 description = "Deterministic fault injection for agent pipelines with a SHA-256 audit chain."
 readme = "README.md"
 license = { text = "MIT" }

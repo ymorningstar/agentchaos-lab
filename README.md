@@ -12,6 +12,8 @@
 
 *Recorded from a real run: Clean, resilient, hostile, and corruption scenarios in one real matrix.*
 
+**Windows download:** the one-file `agentchaos.exe` on [Releases](https://github.com/ymorningstar/agentchaos-lab/releases/latest) needs no Python install and runs the full `run`, `verify`, `replay`, and `audit` surface.
+
 Most teams test failure handling with a sleeping mock and a coin flip: `if random.random() < 0.3: raise TimeoutError`. Two months later an incident happens and nobody can answer "which failures did the test actually inject, and did a retry hide a corrupted result?" This repository is a small, dependency-free lab where the hostile run is **reproducible** and every decision lands in a **SHA-256 hash chain** you can verify offline.
 
 ```text
