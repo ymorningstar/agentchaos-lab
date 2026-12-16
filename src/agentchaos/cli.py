@@ -230,6 +230,9 @@ def build_parser() -> argparse.ArgumentParser:
     demo = sub.add_parser("demo", help="run every scenario/profile combination")
     demo.add_argument("--json", action="store_true")
     demo.set_defaults(func=_cmd_demo)
+    from .byok.cli import add_commands as _add_byok
+
+    _add_byok(sub)
     return parser
 
 

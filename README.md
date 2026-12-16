@@ -78,7 +78,7 @@ agentchaos-lab/
 │   ├── scenarios.py    # invoice / search / report pipelines + validators
 │   ├── cli.py          # run, verify, replay, audit, demo
 │   └── __main__.py
-├── tests/              # 63 tests: determinism, tampering, retries, caps
+├── tests/              # 73 tests: determinism, tampering, retries, caps, BYOK
 ├── examples/
 │   └── hostile-invoice.audit.jsonl
 ├── benchmarks/
@@ -272,6 +272,30 @@ Rerun with `python scripts/benchmark.py` (or `--quick` for a CI smoke).
 **`audit exceeds the ...-entry limit` / `line limit` / `file exceeds`** — the file is larger than what the loader accepts. Split the run or trim oversized payloads; `run --audit` enforces the same limits at append time, so this usually means the file was produced elsewhere.
 
 **`validators_never_crash: FAIL`** — your validator raised. The harness recorded the exception type in the chain and continued; fix the validator so it is a total function (return `False` for garbage).
+
+## Real providers behind the fault profiles
+
+The harness stays dependency-free, but the step you inject faults into can be a
+real model. `agentchaos byok` ships its own 74-provider catalog (free tiers,
+flagship APIs, global hosts, local servers, custom base URLs), an AES-256-GCM
+vault at `~/.agentchaos/vault.json`, live `/models` discovery with curated and
+manual fallback, ordered fallback chains with exponential backoff for 429/5xx,
+a half-open circuit breaker, multi-key rotation, and a usage ledger at
+`~/.agentchaos/usage.jsonl`.
+
+```bash
+agentchaos byok providers --free
+agentchaos byok keys add groq
+agentchaos byok models groq --json
+agentchaos byok ask "Return JSON with a total" \
+  --chain "groq:llama-3.3-70b-versatile,openai:gpt-4o-mini"
+agentchaos byok usage --limit 5
+```
+
+Keys are encrypted whole-file and never appear in logs or ledger rows. Master
+key: `AGENTCHAOS_VAULT_KEY`, `AGENTCHAOS_VAULT_PASSPHRASE` (scrypt), or a
+user-only key file. No key means an explicit `mode: offline` result — the lab
+never pretends a model answered.
 
 ## License
 
